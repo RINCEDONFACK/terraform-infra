@@ -1,0 +1,62 @@
+# Chaque matin : vérifie que l'infrastructure réelle correspond toujours au code.
+# En cas de dérive, ouvre une issue "drift" (ou la complète si elle est déjà ouverte) avec le résumé du plan.
+# Corriger ensuite : soit remettre le code comme référence (make apply), soit reporter le changement dans le code.
+name: drift-detection
+
+on:
+  schedule:
+    - cron: "0 5 * * *" # 6 h à Douala
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # connexion à AWS par OIDC, avec le rôle en lecture seule
+  issues: write
+
+concurrency:
+  group: drift
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tools
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: eu-west-3
+
+      - name: Comparer l'infrastructure au code
+        id: drift
+        run: |
+          set +e
+          scripts/drift-detect.sh
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # 2 = dérive : le job continue pour ouvrir l'issue. 1 = erreur : le job échoue.
+          [ $code -eq 1 ] && exit 1 || exit 0
+
+      - name: Ouvrir ou compléter l'issue de dérive
+        if: steps.drift.outputs.code == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create drift --color B60205 --description "L'infrastructure ne correspond plus au code" --force
+          body="$(printf 'Dérive détectée le %s ([détails](%s/%s/actions/runs/%s)).\n\n' "$(date -u +%F)" \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"; cat drift-report.md)"
+          issue=$(gh issue list --label drift --state open --json number --jq '.[0].number')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "Dérive de l'infrastructure prod" --label drift --body "$body"
+          fi
+
+      - name: Garder les journaux des plans
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-logs
+          path: drift-logs/
+          retention-days: 14

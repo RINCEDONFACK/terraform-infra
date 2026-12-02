@@ -1,0 +1,30 @@
+# Après fusion sur main : applique en prod. Le job attend la validation des relecteurs de l'environnement GitHub "prod".
+name: terraform-apply
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: apply # jamais deux apply en même temps
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tools
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: eu-west-3
+      - run: make plan
+      - working-directory: environments/prod
+        run: terragrunt run-all apply tfplan.binary --terragrunt-non-interactive
