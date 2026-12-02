@@ -1,0 +1,15 @@
+# Configuration de Checkov :  checkov --config-file policies/checkov/.checkov.yaml
+directory:
+  - modules
+  - environments
+  - bootstrap
+framework:
+  - terraform
+compact: true
+quiet: true
+# Règles volontairement ignorées, avec la raison :
+skip-check:
+  - CKV_AWS_144  # réplication du bucket dans une autre région : pas nécessaire ici
+  - CKV2_AWS_62  # notifications d'événements S3 : personne ne les utilise
+  - CKV_AWS_18   # journaux d'accès du bucket de journaux : boucle sans fin
+  - CKV_AWS_145  # les journaux des load balancers n'acceptent que le chiffrement S3 standard
