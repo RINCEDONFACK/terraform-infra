@@ -1,0 +1,31 @@
+# Fichiers de travail Terraform / Terragrunt
+.terraform/
+.terraform.lock.hcl.bak
+.terragrunt-cache/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+tfplan*
+plan.json
+drift-logs/
+drift-report.md
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Secrets never live in the repository
+*.tfvars
+.env
+*.pem
+
+# Tooling
+.DS_Store
+.idea/
+.vscode/
+
+# Written by Terragrunt (root.hcl) in the folders that hold their own .tf files
+environments/**/backend.tf
+environments/**/provider.tf
